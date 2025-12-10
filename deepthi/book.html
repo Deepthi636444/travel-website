@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Booking System</title>
+    <style>
+        body {
+          margin: 0;
+          font-family: 'Segoe UI', sans-serif;
+          background: linear-gradient(-45deg, #1e3c72, #2a5298);
+          background-size: 400% 400%;
+          animation: gradientBackground 15s ease infinite;
+          color: #fff;
+          transition: background-color 0.3s ease;
+        }
+
+        @keyframes gradientBackground {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+
+        .container {
+          background: rgba(0, 0, 0, 0.75);
+          padding: 30px;
+          max-width: 800px;
+          margin: 40px auto;
+          border-radius: 15px;
+        }
+
+        h1 {
+          text-align: center;
+          margin-bottom: 30px;
+        }
+
+        .form-group {
+          display: flex;
+          flex-direction: column;
+          margin-bottom: 20px;
+        }
+
+        label {
+          margin-bottom: 8px;
+        }
+
+        input, select {
+          padding: 10px;
+          font-size: 16px;
+          border: none;
+          border-radius: 6px;
+        }
+
+        .seats {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+          gap: 10px;
+          margin-top: 20px;
+        }
+
+        .seat {
+          width: 40px;
+          height: 40px;
+          background: #ccc;
+          color: black;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 6px;
+          cursor: pointer;
+        }
+
+        .seat.selected { background: #4ecdc4; }
+        .seat.booked { background: #636e72; pointer-events: none; }
+
+        .summary {
+          margin-top: 20px;
+          font-size: 18px;
+          text-align: center;
+        }
+
+        button.book {
+          margin-top: 20px;
+          padding: 12px;
+          font-size: 18px;
+          background-color: #0984e3;
+          color: white;
+          border: none;
+          border-radius: 8px;
+          cursor: pointer;
+          width: 100%;
+          transition: background 0.3s ease;
+        }
+
+        button.book:hover { background-color: #0871c3; }
+
+        .ticket {
+          background: #fff;
+          color: #333;
+          padding: 20px;
+          border-radius: 10px;
+          margin-top: 30px;
+        }
+
+        .theme-toggle {
+          position: absolute;
+          top: 20px;
+          right: 20px;
+          padding: 8px 12px;
+          background: #fff;
+          color: #333;
+          border-radius: 6px;
+          cursor: pointer;
+          font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="theme-toggle" onclick="toggleTheme()">Switch Theme</div>
+<div class="container">
+    <h1>Airline Seat Reservation</h1>
+    <div class="form-group">
+        <label for="username">Passenger Name:</label>
+        <input type="text" id="username" required />
+    </div>
+    <div class="form-group">
+        <label for="passport">Passport Number:</label>
+        <input type="text" id="passport" required />
+    </div>
+    <div class="form-group">
+        <label for="source">Source:</label>
+        <input type="text" id="source" required />
+    </div>
+    <div class="form-group">
+        <label for="destination">Destination:</label>
+        <input type="text" id="destination" required />
+    </div>
+    <div class="form-group">
+        <label for="flightDate">Flight Date:</label>
+        <input type="date" id="flightDate" required />
+    </div>
+    <div class="form-group">
+        <label for="flightTime">Flight Time:</label>
+        <select id="flightTime">
+            <option value="06:00">06:00 AM</option>
+            <option value="12:00">12:00 PM</option>
+            <option value="18:00">06:00 PM</option>
+            <option value="22:00">10:00 PM</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="classType">Class:</label>
+        <select id="classType">
+            <option value="Economy">Economy (₹200)</option>
+            <option value="Business">Business (₹400)</option>
+            <option value="First">First Class (₹600)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="seatPref">Seat Preference:</label>
+        <select id="seatPref">
+            <option value="Any">Any</option>
+            <option value="Window">Window</option>
+            <option value="Aisle">Aisle</option>
+            <option value="Middle">Middle</option>
+        </select>
+    </div>
+
+    <div class="seats" id="seatGrid"></div>
+    <div class="summary" id="summary">Selected: 0 seats | Total: ₹0</div>
+    <button class="book" onclick="bookSeats()">Confirm Booking</button>
+
+    <div class="ticket" id="ticket" style="display:none">
+        <h2>Booking Confirmation</h2>
+        <p id="ticketDetails"></p>
+        <button onclick="generateTicket()">Download Ticket</button>
+    </div>
+</div>
+
+<script>
+    const seatGrid = document.getElementById('seatGrid');
+    const summary = document.getElementById('summary');
+    const selectedSeats = new Set();
+    const bookedSeats = new Set([1, 2, 5, 7, 13]);
+    const ticketSection = document.getElementById('ticket');
+    const ticketDetails = document.getElementById('ticketDetails');
+
+    for (let i = 1; i <= 36; i++) {
+      const seat = document.createElement('div');
+      seat.classList.add('seat');
+      seat.innerText = i;
+      seat.dataset.seatNo = i;
+      if (bookedSeats.has(i)) seat.classList.add('booked');
+
+      seat.addEventListener('click', () => {
+        if (!seat.classList.contains('booked')) {
+          seat.classList.toggle('selected');
+          const seatNo = Number(seat.dataset.seatNo);
+          if (selectedSeats.has(seatNo)) selectedSeats.delete(seatNo);
+          else selectedSeats.add(seatNo);
+          updateSummary();
+        }
+      });
+      seatGrid.appendChild(seat);
+    }
+
+    function getSeatPrice() {
+      const cls = document.getElementById('classType').value;
+      return cls === 'Business' ? 400 : cls === 'First' ? 600 : 200;
+    }
+
+    function getBaggageAllowance(cls) {
+      return cls === 'Business' ? '25kg' : cls === 'First' ? '35kg' : '15kg';
+    }
+
+    function getFlightDuration() {
+      const hours = Math.floor(Math.random() * 3) + 1;
+      const minutes = Math.floor(Math.random() * 60);
+      return ${hours}h ${minutes}m;
+    }
+
+    function getFlightNumber() {
+      const airlines = ['AI', 'EK', 'BA', 'QF', 'LH'];
+      return airlines[Math.floor(Math.random() * airlines.length)] + '-' + (Math.floor(Math.random() * 900) + 100);
+    }
+
+    function getTimeIcon(time) {
+      return parseInt(time) >= 18 ? '🌙' : '☀';
+    }
+
+    function updateSummary() {
+      const price = getSeatPrice();
+      const count = selectedSeats.size;
+      summary.innerHTML = Selected: ${count} seats | Total: ₹${count * price};
+    }
+
+    function bookSeats() {
+      const name = document.getElementById('username').value;
+      const passport = document.getElementById('passport').value;
+      const source = document.getElementById('source').value;
+      const destination = document.getElementById('destination').value;
+      const date = document.getElementById('flightDate').value;
+      const time = document.getElementById('flightTime').value;
+      const cls = document.getElementById('classType').value;
+      const seatPref = document.getElementById('seatPref').value;
+      const seats = [...selectedSeats];
+      const price = getSeatPrice();
+      const total = seats.length * price;
+
+      if (!name || !passport || !source || !destination || !date || seats.length === 0) {
+        alert('Please fill all fields and select seats.');
+        return;
+      }
+
+      const ticketId = 'FLIGHT' + Math.floor(100000 + Math.random() * 900000);
+      const flightNo = getFlightNumber();
+      const baggage = getBaggageAllowance(cls);
+      const duration = getFlightDuration();
+      const icon = getTimeIcon(time);
+
+      ticketDetails.innerHTML = `
+        <p>${icon} <strong>Flight No:</strong> ${flightNo}</p>
+        <p>Ticket ID: <strong>${ticketId}</strong></p>
+        <p>Name: ${name}</p>
+        <p>Passport: ${passport}</p>
+        <p>From: ${source} → ${destination}</p>
+        <p>Date: ${date}</p>
+        <p>Time: ${time}</p>
+        <p>Class: ${cls}</p>
+        <p>Seat Preference: ${seatPref}</p>
+        <p>Seats: ${seats.join(', ')}</p>
+        <p>Duration: ${duration}</p>
+        <p>Baggage Allowance: ${baggage}</p>
+        <p>Total: ₹${total}</p>
+      `;
+
+      ticketSection.style.display = 'block';
+      selectedSeats.clear();
+      document.querySelectorAll('.seat').forEach(seat => seat.classList.remove('selected'));
+      updateSummary();
+    }
+
+    function generateTicket() {
+      const ticketContent = ticketDetails.innerHTML;
+      const ticketWindow = window.open('', '_blank');
+      ticketWindow.document.write(`
+        <html><head><title>Flight Ticket</title></head><body>
+        <h1>Flight Booking Confirmation</h1>
+        <div>${ticketContent}</div>
+        </body></html>
+      `)
+      ticketWindow.document.close()
+      ticketWindow.print()
+    }
+
+    function toggleTheme() {
+      const isDark = document.body.style.backgroundColor === 'white';
+      if (isDark) {
+        document.body.style.backgroundColor = '';
+        document.body.style.color = '#fff';
+      } else {
+        document.body.style.backgroundColor = 'white';
+        document.body.style.color = '#000';
+      }
+    }
+</script>
+</body>
+</html>
